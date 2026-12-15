@@ -445,7 +445,7 @@ func (s *BookingServiceImpl) ExpireBooking(ctx context.Context) error {
 		})
 
 		if err != nil {
-			if errors.Is(err, appErrors.ErrBookingNotFound) {
+			if errors.Is(err, appErrors.ErrBookingNotFound) || errors.Is(err, appErrors.ErrBookingNotPending) {
 				continue
 			}
 			if firstError == nil {

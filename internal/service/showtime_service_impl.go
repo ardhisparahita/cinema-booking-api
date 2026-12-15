@@ -113,7 +113,7 @@ func (s *ShowtimeServiceImpl) UpdateShowtime(ctx context.Context, id uint, req r
 		return nil, err
 	}
 
-	if !req.StartTime.After(req.StartTime) {
+	if !req.EndTime.After(req.StartTime) {
 		return nil, appErrors.ErrInvalidShowtimeTime
 	}
 
@@ -140,7 +140,7 @@ func (s *ShowtimeServiceImpl) UpdateShowtime(ctx context.Context, id uint, req r
 		return nil, err
 	}
 
-	conflicts, err := s.Repo.FindShowtimeByStudioAndTime(ctx, req.StudioID, req.StartTime, req.EndTime, 0)
+	conflicts, err := s.Repo.FindShowtimeByStudioAndTime(ctx, req.StudioID, req.StartTime, req.EndTime, id)
 	if err != nil {
 		return nil, err
 	}

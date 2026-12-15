@@ -55,10 +55,11 @@ func (s *AuthServiceImpl) Register(ctx context.Context, req request.RegisterRequ
 	}
 
 	user := models.User{
-		Name:     req.Name,
-		Email:    req.Email,
-		Password: string(hashedPassword),
-		Role:     "user",
+		Name:        req.Name,
+		Email:       req.Email,
+		Password:    string(hashedPassword),
+		PhoneNumber: req.PhoneNumber,
+		Role:        "user",
 	}
 
 	if err := s.repo.CreateUser(ctx, &user); err != nil {

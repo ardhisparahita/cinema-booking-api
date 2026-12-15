@@ -37,7 +37,7 @@ func Auth(jwtManager *jwt.Manager) fiber.Handler {
 		if token == "" {
 			return fiber.NewError(
 				fiber.StatusUnauthorized,
-				"status token required",
+				"token required",
 			)
 		}
 

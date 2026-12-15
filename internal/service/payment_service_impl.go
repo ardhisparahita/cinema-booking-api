@@ -18,7 +18,6 @@ import (
 	"gorm.io/gorm"
 )
 
-
 type PaymentServiceImpl struct {
 	Repo        repository.PaymentRepository
 	BookingRepo repository.BookingRepository

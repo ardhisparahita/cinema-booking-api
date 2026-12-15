@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"reflect"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
@@ -10,6 +11,14 @@ var Validate *validator.Validate
 
 func init() {
 	Validate = validator.New()
+
+	Validate.RegisterTagNameFunc(func(f reflect.StructField) string {
+		name := strings.SplitN(f.Tag.Get("json"), ",", 2)[0]
+		if name == "" || name == "-" {
+			return f.Name
+		}
+		return name
+	})
 }
 
 func ValidationStruct(data any) error {
@@ -20,8 +29,7 @@ func ValidationError(err validator.ValidationErrors) map[string]string {
 	errs := make(map[string]string)
 
 	for _, e := range err {
-		field := strings.ToLower(e.Field())
-		errs[field] = customMessage(e.Tag(), e.Param())
+		errs[e.Field()] = customMessage(e.Tag(), e.Param())
 	}
 
 	return errs
@@ -34,9 +42,17 @@ func customMessage(tag, param string) string {
 	case "email":
 		return "invalid email format"
 	case "min":
-		return "minimum " + param + " characters"
+		return "must be at least " + param
 	case "max":
-		return "maximum " + param + " characters"
+		return "must be at most " + param
+	case "gt":
+		return "must be greater than " + param
+	case "gte":
+		return "must be greater than or equal to " + param
+	case "lte":
+		return "must be less than or equal to " + param
+	case "oneof":
+		return "must be one of: " + param
 	case "eqfield":
 		return "does not match field " + param
 	default:
