@@ -85,7 +85,7 @@ func TestValidationError_Messages(t *testing.T) {
 		"email":          "invalid email format",
 		"password":       "must be at least 8",
 		"payment_method": "must be one of: qris e_wallet",
-		"seat_ids":       "this field is required",
+		"seat_ids":       "must be at least 1",
 		"note":           "must be at most 3",
 		"tags":           "must be at most 2",
 	}
