@@ -7,7 +7,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func SetupRoutes(app *fiber.App, authHandler *handler.AuthHandler, userHandler *handler.UserHandler, jwtManager *jwt.Manager, genreHandler *handler.GenreHandler, movieHandler *handler.MovieHandler, theaterHandler *handler.TheaterHandler, studioHandler *handler.StudioHandler, seatHandler *handler.SeatHandler, showtimeHandler *handler.ShowtimeHandler, bookingHandler *handler.BookingHandler, paymentHandler *handler.PaymentHandler) {
+func SetupRoutes(app *fiber.App, authHandler *handler.AuthHandler, userHandler *handler.UserHandler, jwtManager *jwt.Manager, genreHandler *handler.GenreHandler, movieHandler *handler.MovieHandler, theaterHandler *handler.TheaterHandler, studioHandler *handler.StudioHandler, seatHandler *handler.SeatHandler, showtimeHandler *handler.ShowtimeHandler, bookingHandler *handler.BookingHandler, paymentHandler *handler.PaymentHandler, showtimeSeatHandler *handler.ShowtimeSeatHandler) {
 	api := app.Group("/api/v1")
 
 	auth := api.Group("/auth")
@@ -68,6 +68,7 @@ func SetupRoutes(app *fiber.App, authHandler *handler.AuthHandler, userHandler *
 	showtimes := api.Group("/showtimes", middleware.Auth(jwtManager))
 	showtimes.Get("/", showtimeHandler.GetAll)
 	showtimes.Get("/:id", showtimeHandler.GetByID)
+	showtimes.Get("/:id/seats", showtimeSeatHandler.GetSeats)
 
 	showtimes.Post("/", middleware.Role("admin"), showtimeHandler.Create)
 	showtimes.Put("/:id", middleware.Role("admin"), showtimeHandler.Update)

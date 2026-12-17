@@ -144,3 +144,17 @@ func (r *BookingRepositoryImpl) ConfirmBooking(ctx context.Context, id uint) err
 
 	return nil
 }
+
+func (r *BookingRepositoryImpl) FindSeatBookingStatuses(ctx context.Context, showtimeID uint) ([]SeatBookingStatus, error) {
+	var statuses []SeatBookingStatus
+
+	err := r.DB.WithContext(ctx).
+		Table("booking_seats AS bs").
+		Select("bs.seat_id AS seat_id, b.status AS status").
+		Joins("JOIN bookings AS b ON b.id = bs.booking_id").
+		Where("bs.showtime_id = ?", showtimeID).
+		Where("(b.status = 'confirmed' OR (b.status = 'pending' AND b.expires_at > ?))", time.Now()).
+		Scan(&statuses).Error
+
+	return statuses, err
+}

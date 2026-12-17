@@ -12,6 +12,7 @@ import (
 type SeatLocker interface {
 	LockSeats(ctx context.Context, showtimeID uint, seatIDs []uint, value string, ttl time.Duration) (bool, error)
 	UnlockSeats(ctx context.Context, showtimeID uint, seatIDs []uint, value string) error
+	FindLockedSeatIDs(ctx context.Context, showtimeID uint, seatIDs []uint) ([]uint, error)
 }
 
 type SeatLockerImpl struct {
@@ -119,4 +120,32 @@ func (s *SeatLockerImpl) UnlockSeats(ctx context.Context, showtimeID uint, seatI
 	}
 
 	return nil
+}
+
+// FindLockedSeatIDs mengembalikan subset seatIDs yang saat ini punya lock aktif di Redis.
+func (s *SeatLockerImpl) FindLockedSeatIDs(ctx context.Context, showtimeID uint, seatIDs []uint) ([]uint, error) {
+	if len(seatIDs) == 0 {
+		return []uint{}, nil
+	}
+
+	keys := make([]string, 0, len(seatIDs))
+
+	for _, seatID := range seatIDs {
+		keys = append(keys, seatLockKey(showtimeID, seatID))
+	}
+
+	values, err := s.Client.MGet(ctx, keys...).Result()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read seat locks: %w", err)
+	}
+
+	locked := make([]uint, 0)
+
+	for i, value := range values {
+		if value != nil {
+			locked = append(locked, seatIDs[i])
+		}
+	}
+
+	return locked, nil
 }

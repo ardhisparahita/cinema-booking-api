@@ -232,6 +232,7 @@ func main() {
 	studioService := service.NewStudioService(studioRepo, theaterRepo)
 	seatService := service.NewSeatService(seatRepo, studioRepo)
 	showtimeService := service.NewShowtimeService(showtimeRepo, movieRepo, studioRepo)
+	seatAvailabilityService := service.NewSeatAvailabilityService(showtimeRepo, seatRepo, bookingRepo, seatLocker)
 	bookingService := service.NewBookingService(bookingRepo, showtimeRepo, seatRepo, db, seatLocker, seatLockTTL)
 	bookingExpiryWorker := worker.NewBookingExpiryWorker(bookingService, 1*time.Minute)
 	paymentService := service.NewPaymentService(paymentRepo, bookingRepo, db, seatLocker)
@@ -244,6 +245,7 @@ func main() {
 	studioHandler := handler.NewStudioHandler(studioService)
 	seatHandler := handler.NewSeatHandler(seatService)
 	showtimeHandler := handler.NewShowtimeHandler(showtimeService)
+	showtimeSeatHandler := handler.NewShowtimeSeatHandler(seatAvailabilityService)
 	bookingHandler := handler.NewBookingHandler(bookingService)
 	paymentHandler := handler.NewPaymentHandler(paymentService)
 
@@ -260,6 +262,7 @@ func main() {
 		showtimeHandler,
 		bookingHandler,
 		paymentHandler,
+		showtimeSeatHandler,
 	)
 
 	go bookingExpiryWorker.Start(context.Background())
