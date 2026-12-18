@@ -338,10 +338,10 @@ func (s *BookingServiceImpl) GetBookingByID(ctx context.Context, userID uint, id
 	return toBookingResponse(booking), nil
 }
 
-func (s *BookingServiceImpl) GetMyBookings(ctx context.Context, userID uint) ([]response.BookingResponse, error) {
-	bookings, err := s.Repo.FindBookingByUserID(ctx, userID)
+func (s *BookingServiceImpl) GetMyBookings(ctx context.Context, userID uint, page, limit int) ([]response.BookingResponse, int64, error) {
+	bookings, total, err := s.Repo.FindBookingByUserID(ctx, userID, page, limit)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	result := make([]response.BookingResponse, 0, len(bookings))
@@ -350,7 +350,7 @@ func (s *BookingServiceImpl) GetMyBookings(ctx context.Context, userID uint) ([]
 		result = append(result, *toBookingResponse(&booking))
 	}
 
-	return result, nil
+	return result, total, nil
 }
 
 func (s *BookingServiceImpl) CancelBooking(ctx context.Context, userID uint, id uint) error {

@@ -48,12 +48,29 @@ func (r *BookingRepositoryImpl) FindBookingByID(ctx context.Context, id uint) (*
 	return &booking, nil
 }
 
-func (r *BookingRepositoryImpl) FindBookingByUserID(ctx context.Context, userID uint) ([]models.Booking, error) {
+// FindBookingByUserID mengembalikan satu halaman booking milik user, terbaru lebih dulu,
+// beserta total seluruh booking user. id DESC dipakai sebagai pembeda urutan, karena
+// beberapa booking bisa punya created_at yang sama dan halaman tidak boleh tumpang tindih.
+func (r *BookingRepositoryImpl) FindBookingByUserID(ctx context.Context, userID uint, page, limit int) ([]models.Booking, int64, error) {
 	var bookings []models.Booking
+	var total int64
 
-	err := r.DB.WithContext(ctx).Preload("BookingSeats").Preload("BookingSeats.Seat").Where("user_id = ?", userID).Order("created_at DESC").Find(&bookings).Error
+	if err := r.DB.WithContext(ctx).Model(&models.Booking{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 
-	return bookings, err
+	offset := (page - 1) * limit
+
+	err := r.DB.WithContext(ctx).
+		Preload("BookingSeats").
+		Preload("BookingSeats.Seat").
+		Where("user_id = ?", userID).
+		Order("created_at DESC, id DESC").
+		Limit(limit).
+		Offset(offset).
+		Find(&bookings).Error
+
+	return bookings, total, err
 }
 
 func (r *BookingRepositoryImpl) FindBookedSeatIDs(ctx context.Context, showtimeID uint, seatIDs []uint) ([]uint, error) {

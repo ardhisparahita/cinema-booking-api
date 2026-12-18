@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/ardhisparahita/cinema-booking-api/internal/dto/request"
+	"github.com/ardhisparahita/cinema-booking-api/internal/dto/response"
 	appErrors "github.com/ardhisparahita/cinema-booking-api/internal/errors"
 	"github.com/ardhisparahita/cinema-booking-api/internal/service"
 	"github.com/ardhisparahita/cinema-booking-api/middleware"
@@ -140,7 +141,21 @@ func (h *BookingHandler) GetMyBookings(c fiber.Ctx) error {
 			nil,
 		)
 	}
-	res, err := h.Service.GetMyBookings(c.Context(), userID)
+
+	var query request.PaginationRequest
+
+	if err := c.Bind().Query(&query); err != nil {
+		return utils.ResponseError(
+			c,
+			fiber.StatusBadRequest,
+			"invalid pagination parameter",
+			err,
+		)
+	}
+
+	pagination := utils.GetPagination(query.Page, query.Limit)
+
+	res, total, err := h.Service.GetMyBookings(c.Context(), userID, pagination.Page, pagination.Limit)
 	if err != nil {
 		return utils.ResponseError(
 			c,
@@ -150,11 +165,24 @@ func (h *BookingHandler) GetMyBookings(c fiber.Ctx) error {
 		)
 	}
 
+	data := struct {
+		Data       []response.BookingResponse
+		Pagination response.PaginationResponse
+	}{
+		Data: res,
+		Pagination: response.PaginationResponse{
+			Page:       pagination.Page,
+			Limit:      pagination.Limit,
+			Total:      total,
+			TotalPages: utils.GetTotalPage(total, pagination.Limit),
+		},
+	}
+
 	return utils.ResponseSuccess(
 		c,
 		fiber.StatusOK,
 		"bookings retrieved successfully",
-		res,
+		data,
 	)
 }
 

@@ -19,7 +19,7 @@ type BookingRepository interface {
 	CreateBooking(ctx context.Context, tx *gorm.DB, booking *models.Booking) error
 	CreateBookingSeats(ctx context.Context, tx *gorm.DB, bookingSeats []models.BookingSeat) error
 	FindBookingByID(ctx context.Context, id uint) (*models.Booking, error)
-	FindBookingByUserID(ctx context.Context, userID uint) ([]models.Booking, error)
+	FindBookingByUserID(ctx context.Context, userID uint, page, limit int) ([]models.Booking, int64, error)
 	FindBookedSeatIDs(ctx context.Context, showtimeID uint, seatIDs []uint) ([]uint, error)
 	FindSeatBookingStatuses(ctx context.Context, showtimeID uint) ([]SeatBookingStatus, error)
 	CancelBooking(ctx context.Context, id uint) error
