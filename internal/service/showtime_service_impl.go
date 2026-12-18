@@ -77,8 +77,26 @@ func (s *ShowtimeServiceImpl) CreateShowtime(ctx context.Context, req request.Cr
 	return toShowtimeResponse(showtime), nil
 }
 
-func (s *ShowtimeServiceImpl) GetAllShowtimes(ctx context.Context, page, limit int) ([]response.ShowtimeResponse, int64, error) {
-	showtimes, total, err := s.Repo.FindAllShowtimes(ctx, page, limit)
+func (s *ShowtimeServiceImpl) GetAllShowtimes(ctx context.Context, page, limit int, filter request.ShowtimeFilterRequest) ([]response.ShowtimeResponse, int64, error) {
+	repoFilter := repository.ShowtimeFilter{
+		MovieID:   filter.MovieID,
+		TheaterID: filter.TheaterID,
+	}
+
+	if filter.Date != "" {
+		day, err := time.ParseInLocation("2006-01-02", filter.Date, time.Local)
+		if err != nil {
+			return nil, 0, appErrors.ErrInvalidShowtimeFilterDate
+		}
+
+		from := day
+		to := day.AddDate(0, 0, 1)
+
+		repoFilter.From = &from
+		repoFilter.To = &to
+	}
+
+	showtimes, total, err := s.Repo.FindAllShowtimes(ctx, page, limit, repoFilter)
 	if err != nil {
 		return nil, 0, err
 	}

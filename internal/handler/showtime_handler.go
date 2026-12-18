@@ -34,10 +34,30 @@ func (h *ShowtimeHandler) GetAll(c fiber.Ctx) error {
 		)
 	}
 
+	var filter request.ShowtimeFilterRequest
+
+	if err := c.Bind().Query(&filter); err != nil {
+		return utils.ResponseError(
+			c,
+			fiber.StatusBadRequest,
+			"invalid filter parameter",
+			err,
+		)
+	}
+
 	pagination := utils.GetPagination(query.Page, query.Limit)
 
-	res, total, err := h.Service.GetAllShowtimes(c.Context(), pagination.Page, pagination.Limit)
+	res, total, err := h.Service.GetAllShowtimes(c.Context(), pagination.Page, pagination.Limit, filter)
 	if err != nil {
+		if errors.Is(err, appErrors.ErrInvalidShowtimeFilterDate) {
+			return utils.ResponseError(
+				c,
+				fiber.StatusBadRequest,
+				err.Error(),
+				err,
+			)
+		}
+
 		return utils.ResponseError(
 			c,
 			fiber.StatusInternalServerError,

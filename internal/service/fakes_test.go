@@ -6,6 +6,7 @@ import (
 
 	appErrors "github.com/ardhisparahita/cinema-booking-api/internal/errors"
 	"github.com/ardhisparahita/cinema-booking-api/internal/models"
+	"github.com/ardhisparahita/cinema-booking-api/internal/repository"
 )
 
 // ---------------------------------------------------------------------------
@@ -23,6 +24,14 @@ type fakeShowtimeRepo struct {
 	byID        map[uint]*models.Showtime
 	conflicts   []models.Showtime
 	conflictErr error
+
+	listResult []models.Showtime
+	listTotal  int64
+	listErr    error
+	listCalls  int
+	listPage   int
+	listLimit  int
+	listFilter repository.ShowtimeFilter
 
 	conflictCalls []conflictCall
 	created       []models.Showtime
@@ -44,8 +53,13 @@ func (r *fakeShowtimeRepo) CreateShowtime(_ context.Context, showtime *models.Sh
 	return nil
 }
 
-func (r *fakeShowtimeRepo) FindAllShowtimes(_ context.Context, _, _ int) ([]models.Showtime, int64, error) {
-	return nil, 0, nil
+func (r *fakeShowtimeRepo) FindAllShowtimes(_ context.Context, page, limit int, filter repository.ShowtimeFilter) ([]models.Showtime, int64, error) {
+	r.listCalls++
+	r.listPage = page
+	r.listLimit = limit
+	r.listFilter = filter
+
+	return r.listResult, r.listTotal, r.listErr
 }
 
 func (r *fakeShowtimeRepo) FindShowtimeByID(_ context.Context, id uint) (*models.Showtime, error) {

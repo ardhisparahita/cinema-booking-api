@@ -24,18 +24,45 @@ func (r *ShowtimeRepositoryImpl) CreateShowtime(ctx context.Context, showtime *m
 	return r.DB.WithContext(ctx).Create(showtime).Error
 }
 
-func (r *ShowtimeRepositoryImpl) FindAllShowtimes(ctx context.Context, page, limit int) ([]models.Showtime, int64, error) {
+// filteredShowtimeQuery membuat query baru tiap dipanggil, supaya Count dan Find
+// tidak berbagi state statement GORM.
+func (r *ShowtimeRepositoryImpl) filteredShowtimeQuery(ctx context.Context, filter ShowtimeFilter) *gorm.DB {
+	query := r.DB.WithContext(ctx).Model(&models.Showtime{})
+
+	if filter.MovieID != 0 {
+		query = query.Where("showtimes.movie_id = ?", filter.MovieID)
+	}
+
+	if filter.TheaterID != 0 {
+		query = query.Where("showtimes.studio_id IN (SELECT id FROM studios WHERE theater_id = ?)", filter.TheaterID)
+	}
+
+	if filter.From != nil {
+		query = query.Where("showtimes.start_time >= ?", *filter.From)
+	}
+
+	if filter.To != nil {
+		query = query.Where("showtimes.start_time < ?", *filter.To)
+	}
+
+	return query
+}
+
+func (r *ShowtimeRepositoryImpl) FindAllShowtimes(ctx context.Context, page, limit int, filter ShowtimeFilter) ([]models.Showtime, int64, error) {
 	var showtimes []models.Showtime
 	var total int64
 
-	query := r.DB.WithContext(ctx).Model(&models.Showtime{})
-	if err := query.Count(&total).Error; err != nil {
+	if err := r.filteredShowtimeQuery(ctx, filter).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
 	offset := (page - 1) * limit
 
-	err := r.DB.WithContext(ctx).Order("start_time ASC").Limit(limit).Offset(offset).Find(&showtimes).Error
+	err := r.filteredShowtimeQuery(ctx, filter).
+		Order("showtimes.start_time ASC").
+		Limit(limit).
+		Offset(offset).
+		Find(&showtimes).Error
 
 	return showtimes, total, err
 }
