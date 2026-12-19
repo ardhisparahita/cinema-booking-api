@@ -2,9 +2,18 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/ardhisparahita/cinema-booking-api/internal/dto/request"
 	"github.com/ardhisparahita/cinema-booking-api/internal/dto/response"
+)
+
+const (
+	// BookingCutoff adalah batas penutupan booking sebelum film mulai.
+	BookingCutoff = 15 * time.Minute
+
+	// MaxSeatsPerBooking adalah jumlah kursi maksimum dalam satu booking.
+	MaxSeatsPerBooking = 10
 )
 
 type BookingService interface {

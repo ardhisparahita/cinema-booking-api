@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 
 	"github.com/ardhisparahita/cinema-booking-api/internal/dto/request"
@@ -64,6 +65,13 @@ func (h *BookingHandler) Create(c fiber.Ctx) error {
 				"at least one seat in required",
 				err,
 			)
+		case errors.Is(err, appErrors.ErrTooManySeats):
+			return utils.ResponseError(
+				c,
+				fiber.StatusBadRequest,
+				fmt.Sprintf("a booking can have at most %d seats", service.MaxSeatsPerBooking),
+				err,
+			)
 		case errors.Is(err, appErrors.ErrDuplicateSeat):
 			return utils.ResponseError(
 				c,
@@ -83,6 +91,13 @@ func (h *BookingHandler) Create(c fiber.Ctx) error {
 				c,
 				fiber.StatusConflict,
 				"showtime already finished",
+				err,
+			)
+		case errors.Is(err, appErrors.ErrBookingClosed):
+			return utils.ResponseError(
+				c,
+				fiber.StatusConflict,
+				fmt.Sprintf("booking is closed %d minutes before the showtime starts", int(service.BookingCutoff.Minutes())),
 				err,
 			)
 		case errors.Is(err, appErrors.ErrSeatNotFound):

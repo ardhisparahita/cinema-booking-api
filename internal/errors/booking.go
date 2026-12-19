@@ -7,4 +7,5 @@ var (
 	ErrBookingCannotCancel = errors.New("booking cannot be cancelled")
 	ErrBookingNotPending   = errors.New("booking is not pending")
 	ErrBookingExpired      = errors.New("booking has expired")
+	ErrBookingClosed       = errors.New("booking is closed for this showtime")
 )

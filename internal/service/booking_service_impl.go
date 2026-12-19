@@ -79,6 +79,13 @@ func (s *BookingServiceImpl) CreateBooking(
 		)
 	}
 
+	if len(req.SeatIDs) > MaxSeatsPerBooking {
+		return nil, recordSpanError(
+			appErrors.ErrTooManySeats,
+			"too many seats in one booking",
+		)
+	}
+
 	seatIDs := uniqueUint(req.SeatIDs)
 
 	if len(seatIDs) != len(req.SeatIDs) {
@@ -112,6 +119,13 @@ func (s *BookingServiceImpl) CreateBooking(
 		return nil, recordSpanError(
 			appErrors.ErrShowtimeFinished,
 			"showtime has already finished",
+		)
+	}
+
+	if !now.Before(showtime.StartTime.Add(-BookingCutoff)) {
+		return nil, recordSpanError(
+			appErrors.ErrBookingClosed,
+			"booking is closed for this showtime",
 		)
 	}
 

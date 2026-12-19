@@ -10,6 +10,7 @@ var (
 	ErrSeatWrongStudio         = errors.New("one or more seats do not belong to showtime studio")
 	ErrDuplicateSeat           = errors.New("duplicate seat in booking")
 	ErrInvalidBookingSeats     = errors.New("at least one seat is required")
+	ErrTooManySeats            = errors.New("too many seats in one booking")
 	ErrInvalidSeatType         = errors.New("invalid seat type")
 	ErrInvalidSeatRow          = errors.New("invalid seat row")
 	ErrInvalidSeatColumn       = errors.New("invalid seat column")
