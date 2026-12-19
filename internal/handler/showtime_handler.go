@@ -315,6 +315,15 @@ func (h *ShowtimeHandler) Delete(c fiber.Ctx) error {
 				err,
 			)
 		}
+		if errors.Is(err, appErrors.ErrResourceInUse) {
+			return utils.ResponseError(
+				c,
+				fiber.StatusConflict,
+				"showtime cannot be deleted because it already has bookings",
+				err,
+			)
+		}
+
 		return utils.ResponseError(
 			c,
 			fiber.StatusInternalServerError,

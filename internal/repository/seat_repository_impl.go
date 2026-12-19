@@ -88,7 +88,7 @@ func (r *SeatRepositoryImpl) DeleteSeat(ctx context.Context, id uint16) error {
 	result := r.DB.WithContext(ctx).Delete(&models.Seat{}, id)
 
 	if result.Error != nil {
-		return result.Error
+		return mapDeleteError(result.Error)
 	}
 
 	if result.RowsAffected == 0 {

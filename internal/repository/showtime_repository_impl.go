@@ -110,7 +110,7 @@ func (r *ShowtimeRepositoryImpl) DeleteShowtime(ctx context.Context, id uint) er
 	result := r.DB.WithContext(ctx).Delete(&models.Showtime{}, id)
 
 	if result.Error != nil {
-		return result.Error
+		return mapDeleteError(result.Error)
 	}
 
 	if result.RowsAffected == 0 {

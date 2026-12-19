@@ -248,6 +248,15 @@ func (h *StudioHandler) Delete(c fiber.Ctx) error {
 				err,
 			)
 		}
+		if errors.Is(err, appErrors.ErrResourceInUse) {
+			return utils.ResponseError(
+				c,
+				fiber.StatusConflict,
+				"studio cannot be deleted because it still has showtimes",
+				err,
+			)
+		}
+
 		return utils.ResponseError(
 			c,
 			fiber.StatusInternalServerError,

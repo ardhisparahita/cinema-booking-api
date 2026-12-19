@@ -109,7 +109,7 @@ func (r *StudioRepositoryImpl) DeleteStudio(ctx context.Context, id uint) error 
 	result := r.DB.WithContext(ctx).Delete(&models.Studio{}, id)
 
 	if result.Error != nil {
-		return result.Error
+		return mapDeleteError(result.Error)
 	}
 
 	if result.RowsAffected == 0 {

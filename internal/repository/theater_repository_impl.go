@@ -65,7 +65,7 @@ func (r *TheaterRepositoryImpl) DeleteTheater(ctx context.Context, id uint) erro
 	result := r.DB.WithContext(ctx).Delete(&models.Theater{}, id)
 
 	if result.Error != nil {
-		return result.Error
+		return mapDeleteError(result.Error)
 	}
 
 	if result.RowsAffected == 0 {

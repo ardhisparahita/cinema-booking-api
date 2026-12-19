@@ -277,6 +277,15 @@ func (h *SeatHandler) Delete(c fiber.Ctx) error {
 				err,
 			)
 		}
+		if errors.Is(err, appErrors.ErrResourceInUse) {
+			return utils.ResponseError(
+				c,
+				fiber.StatusConflict,
+				"seat cannot be deleted because it is part of existing bookings",
+				err,
+			)
+		}
+
 		return utils.ResponseError(
 			c,
 			fiber.StatusInternalServerError,

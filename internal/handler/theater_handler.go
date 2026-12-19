@@ -224,6 +224,15 @@ func (h *TheaterHandler) Delete(c fiber.Ctx) error {
 			)
 		}
 
+		if errors.Is(err, appErrors.ErrResourceInUse) {
+			return utils.ResponseError(
+				c,
+				fiber.StatusConflict,
+				"theater cannot be deleted because one of its studios still has showtimes",
+				err,
+			)
+		}
+
 		return utils.ResponseError(
 			c,
 			fiber.StatusInternalServerError,

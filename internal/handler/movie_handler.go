@@ -259,6 +259,15 @@ func (h *MovieHandler) Delete(c fiber.Ctx) error {
 			)
 		}
 
+		if errors.Is(err, appErrors.ErrResourceInUse) {
+			return utils.ResponseError(
+				c,
+				fiber.StatusConflict,
+				"movie cannot be deleted because it still has showtimes",
+				err,
+			)
+		}
+
 		return utils.ResponseError(
 			c,
 			fiber.StatusInternalServerError,
