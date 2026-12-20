@@ -191,10 +191,36 @@ func main() {
 
 	app := fiber.New(fiber.Config{
 		ErrorHandler: utils.ErrorHandler,
+		BodyLimit:    1 << 20, // 1 MiB; bawaan Fiber 4 MiB terlalu besar untuk API JSON ini
 	})
 
 	app.Use(recoverer.New())
 	app.Use(requestid.New())
+
+	corsOrigins := config.ParseOrigins(os.Getenv("CORS_ALLOWED_ORIGINS"))
+	if len(corsOrigins) == 0 {
+		appLogger.Warn("CORS_ALLOWED_ORIGINS is empty, browsers on other origins cannot call this API")
+	}
+
+	app.Use(appMiddleware.CORS(corsOrigins))
+
+	authRateLimit := 10
+
+	if raw := os.Getenv("AUTH_RATE_LIMIT_PER_MINUTE"); raw != "" {
+		authRateLimit, err = strconv.Atoi(raw)
+		if err != nil || authRateLimit < 1 {
+			appLogger.Error(
+				"invalid AUTH_RATE_LIMIT_PER_MINUTE",
+				"value", raw,
+				"error", err,
+			)
+			os.Exit(1)
+		}
+	}
+
+	authLimiter := appMiddleware.RateLimit(authRateLimit, time.Minute)
+	app.Use("/api/v1/auth/login", authLimiter)
+	app.Use("/api/v1/auth/register", authLimiter)
 
 	app.Use(fiberotel.Middleware(
 		fiberotel.WithTraceResponseHeader("X-Trace-Id"),
