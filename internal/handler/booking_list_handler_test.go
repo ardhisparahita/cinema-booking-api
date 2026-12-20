@@ -107,7 +107,7 @@ func TestMyBookingsHandler_PassesUserAndPaginationToService(t *testing.T) {
 		t.Fatalf("data = %#v, want an object with the list and pagination", body["data"])
 	}
 
-	pagination, ok := data["Pagination"].(map[string]any)
+	pagination, ok := data["pagination"].(map[string]any)
 	if !ok {
 		t.Fatalf("pagination missing in %v", data)
 	}

@@ -180,18 +180,12 @@ func (h *BookingHandler) GetMyBookings(c fiber.Ctx) error {
 		)
 	}
 
-	data := struct {
-		Data       []response.BookingResponse
-		Pagination response.PaginationResponse
-	}{
-		Data: res,
-		Pagination: response.PaginationResponse{
-			Page:       pagination.Page,
-			Limit:      pagination.Limit,
-			Total:      total,
-			TotalPages: utils.GetTotalPage(total, pagination.Limit),
-		},
-	}
+	data := response.NewPaginatedResponse(res, response.PaginationResponse{
+		Page:       pagination.Page,
+		Limit:      pagination.Limit,
+		Total:      total,
+		TotalPages: utils.GetTotalPage(total, pagination.Limit),
+	})
 
 	return utils.ResponseSuccess(
 		c,

@@ -262,7 +262,7 @@ func (h *SeatHandler) Delete(c fiber.Ctx) error {
 	if err != nil {
 		return utils.ResponseError(
 			c,
-			fiber.StatusNotFound,
+			fiber.StatusBadRequest,
 			"invalid seat id",
 			err,
 		)

@@ -161,10 +161,11 @@ func (s *AuthServiceImpl) issueAuthResponse(ctx context.Context, user *models.Us
 
 	return &response.AuthResponse{
 		User: response.UserResponse{
-			ID:    user.ID,
-			Name:  user.Name,
-			Email: user.Email,
-			Role:  user.Role,
+			ID:          user.ID,
+			Name:        user.Name,
+			Email:       user.Email,
+			PhoneNumber: user.PhoneNumber,
+			Role:        user.Role,
 		},
 		Tokens: response.TokenResponse{
 			AccessToken:  accessToken,

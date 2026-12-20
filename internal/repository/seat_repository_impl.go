@@ -84,7 +84,7 @@ func (r *SeatRepositoryImpl) UpdateSeat(ctx context.Context, seat *models.Seat) 
 	}).Error
 }
 
-func (r *SeatRepositoryImpl) DeleteSeat(ctx context.Context, id uint16) error {
+func (r *SeatRepositoryImpl) DeleteSeat(ctx context.Context, id uint) error {
 	result := r.DB.WithContext(ctx).Delete(&models.Seat{}, id)
 
 	if result.Error != nil {

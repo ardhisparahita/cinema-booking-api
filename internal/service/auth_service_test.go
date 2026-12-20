@@ -85,6 +85,11 @@ func TestRegister_Success(t *testing.T) {
 		t.Errorf("unexpected user response: %+v", res.User)
 	}
 
+	// Regression: phone_number dulu tersimpan tapi selalu kosong di response.
+	if res.User.PhoneNumber != "08123456789" {
+		t.Errorf("response PhoneNumber = %q, want 08123456789", res.User.PhoneNumber)
+	}
+
 	claims, err := newTestJWTManager().ParseAccessToken(res.Tokens.AccessToken)
 	if err != nil {
 		t.Fatalf("access token is not valid: %v", err)
@@ -158,11 +163,12 @@ func TestRegister_Errors(t *testing.T) {
 func TestLogin_Success(t *testing.T) {
 	repo := newFakeUserRepo()
 	repo.addUser(&models.User{
-		ID:       5,
-		Name:     "Admin",
-		Email:    "admin@example.com",
-		Password: mustHash(t, "password123"),
-		Role:     "admin",
+		ID:          5,
+		Name:        "Admin",
+		Email:       "admin@example.com",
+		Password:    mustHash(t, "password123"),
+		PhoneNumber: "08111222333",
+		Role:        "admin",
 	})
 	svc := newAuthService(repo)
 
@@ -180,6 +186,10 @@ func TestLogin_Success(t *testing.T) {
 	}
 	if claims.UserID != 5 || claims.Role != "admin" {
 		t.Errorf("unexpected claims: %+v", claims)
+	}
+
+	if res.User.PhoneNumber != "08111222333" {
+		t.Errorf("response PhoneNumber = %q, want 08111222333", res.User.PhoneNumber)
 	}
 
 	if len(repo.createdRefresh) != 1 {

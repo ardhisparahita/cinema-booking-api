@@ -65,7 +65,7 @@ func TestDeleteConflictWhenStillReferenced(t *testing.T) {
 	}
 
 	assertInUse("delete showtime that has a booking", showtimeRepo.DeleteShowtime(ctx, data.Showtime.ID))
-	assertInUse("delete seat that is part of a booking", seatRepo.DeleteSeat(ctx, uint16(data.Seats[0].ID)))
+	assertInUse("delete seat that is part of a booking", seatRepo.DeleteSeat(ctx, data.Seats[0].ID))
 
 	// Kontrol positif: setelah booking dihapus (booking_seats ikut terhapus berantai),
 	// data yang tidak dirujuk lagi bisa dihapus tanpa error.
@@ -73,7 +73,7 @@ func TestDeleteConflictWhenStillReferenced(t *testing.T) {
 		t.Fatalf("failed to delete booking: %v", err)
 	}
 
-	if err := seatRepo.DeleteSeat(ctx, uint16(data.Seats[0].ID)); err != nil {
+	if err := seatRepo.DeleteSeat(ctx, data.Seats[0].ID); err != nil {
 		t.Errorf("delete seat without bookings: unexpected error: %v", err)
 	}
 

@@ -12,6 +12,6 @@ type SeatRepository interface {
 	FindSeatByID(ctx context.Context, id uint) (*models.Seat, error)
 	FindSeatByPosition(ctx context.Context, studioID uint, rowLabel string, colNumber uint16) (*models.Seat, error)
 	UpdateSeat(ctx context.Context, seat *models.Seat) error
-	DeleteSeat(ctx context.Context, id uint16) error
+	DeleteSeat(ctx context.Context, id uint) error
 	FindSeatByIDs(ctx context.Context, ids []uint) ([]models.Seat, error)
 }

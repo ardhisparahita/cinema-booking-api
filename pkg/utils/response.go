@@ -14,7 +14,7 @@ import (
 func ResponseSuccess(c fiber.Ctx, code int, message string, data any) error {
 	return c.Status(code).JSON(response.WebResponse{
 		Code:    code,
-		Status:  "Success",
+		Status:  response.StatusSuccess,
 		Message: message,
 		Data:    data,
 	})
@@ -26,7 +26,7 @@ func ResponseError(c fiber.Ctx, code int, message string, err error) error {
 	if errors.As(err, &validationErrs) {
 		return c.Status(fiber.StatusBadRequest).JSON(response.WebResponse{
 			Code:    fiber.StatusBadRequest,
-			Status:  "Error",
+			Status:  response.StatusError,
 			Message: "validation failed",
 			Data:    ValidationError(validationErrs),
 		})
@@ -57,7 +57,7 @@ func ResponseError(c fiber.Ctx, code int, message string, err error) error {
 
 	return c.Status(code).JSON(response.WebResponse{
 		Code:    code,
-		Status:  "Error",
+		Status:  response.StatusError,
 		Message: message,
 		Data:    nil,
 	})

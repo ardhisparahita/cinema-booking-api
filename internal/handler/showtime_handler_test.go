@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -143,5 +144,47 @@ func TestShowtimeListHandler_Errors(t *testing.T) {
 				t.Errorf("service called = %v, want %v", svc.calls > 0, tt.wantCalled)
 			}
 		})
+	}
+}
+
+// Semua endpoint list memakai kunci huruf kecil "data" dan "pagination".
+func TestShowtimeListHandler_ResponseShape(t *testing.T) {
+	svc := &stubShowtimeService{
+		listFn: func(_ context.Context, _, _ int, _ request.ShowtimeFilterRequest) ([]response.ShowtimeResponse, int64, error) {
+			return []response.ShowtimeResponse{{ID: 1}}, 11, nil
+		},
+	}
+
+	resp, err := newShowtimeListApp(svc).Test(httptest.NewRequest(http.MethodGet, "/showtimes?page=2&limit=5", nil))
+	if err != nil {
+		t.Fatalf("app.Test: %v", err)
+	}
+	defer resp.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+
+	data, ok := body["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("data = %#v, want an object", body["data"])
+	}
+
+	if _, upper := data["Data"]; upper {
+		t.Errorf("found capitalised key Data in %v", data)
+	}
+
+	if list, ok := data["data"].([]any); !ok || len(list) != 1 {
+		t.Errorf("data.data = %#v, want a list with 1 item", data["data"])
+	}
+
+	pagination, ok := data["pagination"].(map[string]any)
+	if !ok {
+		t.Fatalf("data.pagination = %#v, want an object", data["pagination"])
+	}
+
+	if pagination["page"] != float64(2) || pagination["total"] != float64(11) || pagination["total_pages"] != float64(3) {
+		t.Errorf("unexpected pagination: %v", pagination)
 	}
 }

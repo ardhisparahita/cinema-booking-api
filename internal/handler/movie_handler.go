@@ -46,18 +46,12 @@ func (h *MovieHandler) GetAll(c fiber.Ctx) error {
 		)
 	}
 
-	data := struct {
-		Data       []response.MovieResponse    `json:"data"`
-		Pagination response.PaginationResponse `json:"pagination"`
-	}{
-		Data: res,
-		Pagination: response.PaginationResponse{
-			Page:       pagination.Page,
-			Limit:      pagination.Limit,
-			Total:      total,
-			TotalPages: utils.GetTotalPage(total, pagination.Limit),
-		},
-	}
+	data := response.NewPaginatedResponse(res, response.PaginationResponse{
+		Page:       pagination.Page,
+		Limit:      pagination.Limit,
+		Total:      total,
+		TotalPages: utils.GetTotalPage(total, pagination.Limit),
+	})
 
 	return utils.ResponseSuccess(
 		c,

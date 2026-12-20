@@ -39,9 +39,9 @@ func ErrorHandler(c fiber.Ctx, err error) error {
 		logWithTrace.Warn("request error", attrs...)
 	}
 
-	return c.Status(code).JSON(response.ErrorResponse{
+	return c.Status(code).JSON(response.WebResponse{
 		Code:    code,
-		Status:  "error",
+		Status:  response.StatusError,
 		Message: message,
 	})
 }

@@ -54,14 +54,14 @@ type deleteShowtimeSvc struct {
 
 func (s *deleteShowtimeSvc) DeleteShowtime(_ context.Context, _ uint) error { return s.err }
 
-func TestDeleteHandlers_ConflictWhenStillReferenced(t *testing.T) {
-	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+type deleteResource struct {
+	name        string
+	notFoundErr error
+	newApp      func(err error) *fiber.App
+}
 
-	resources := []struct {
-		name        string
-		notFoundErr error
-		newApp      func(err error) *fiber.App
-	}{
+func deleteResources() []deleteResource {
+	return []deleteResource{
 		{
 			name:        "movie",
 			notFoundErr: appErrors.ErrMovieNotFound,
@@ -108,8 +108,12 @@ func TestDeleteHandlers_ConflictWhenStillReferenced(t *testing.T) {
 			},
 		},
 	}
+}
 
-	for _, res := range resources {
+func TestDeleteHandlers_ConflictWhenStillReferenced(t *testing.T) {
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	for _, res := range deleteResources() {
 		cases := []struct {
 			name       string
 			svcErr     error
@@ -135,5 +139,24 @@ func TestDeleteHandlers_ConflictWhenStillReferenced(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Regression: handler seat dulu menjawab 404 untuk id yang bukan angka, berbeda dari resource lain.
+func TestDeleteHandlers_InvalidIDIsABadRequest(t *testing.T) {
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	for _, res := range deleteResources() {
+		t.Run(res.name, func(t *testing.T) {
+			resp, err := res.newApp(nil).Test(httptest.NewRequest(http.MethodDelete, "/x/abc", nil))
+			if err != nil {
+				t.Fatalf("app.Test: %v", err)
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400", resp.StatusCode)
+			}
+		})
 	}
 }

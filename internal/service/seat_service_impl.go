@@ -182,7 +182,7 @@ func (s *SeatServiceImpl) DeleteSeat(ctx context.Context, id uint) error {
 		return err
 	}
 
-	return s.Repo.DeleteSeat(ctx, uint16(id))
+	return s.Repo.DeleteSeat(ctx, id)
 }
 
 func toSeatResponse(seat *models.Seat) *response.SeatResponse {

@@ -66,18 +66,12 @@ func (h *ShowtimeHandler) GetAll(c fiber.Ctx) error {
 		)
 	}
 
-	data := struct {
-		Data       []response.ShowtimeResponse
-		Pagination response.PaginationResponse
-	}{
-		Data: res,
-		Pagination: response.PaginationResponse{
-			Page:       pagination.Page,
-			Limit:      pagination.Limit,
-			Total:      total,
-			TotalPages: utils.GetTotalPage(total, pagination.Limit),
-		},
-	}
+	data := response.NewPaginatedResponse(res, response.PaginationResponse{
+		Page:       pagination.Page,
+		Limit:      pagination.Limit,
+		Total:      total,
+		TotalPages: utils.GetTotalPage(total, pagination.Limit),
+	})
 
 	return utils.ResponseSuccess(
 		c,
