@@ -13,11 +13,20 @@ import (
 )
 
 func InitTracer(ctx context.Context, serviceName string, endpoint string) (func(context.Context) error, error) {
-	exporter, err := otlptracegrpc.New(
-		ctx,
-		otlptracegrpc.WithEndpoint(endpoint),
-		otlptracegrpc.WithInsecure(),
-	)
+	hostPort, insecure, err := parseOTLPEndpoint(endpoint)
+	if err != nil {
+		return nil, err
+	}
+
+	exporterOptions := []otlptracegrpc.Option{
+		otlptracegrpc.WithEndpoint(hostPort),
+	}
+
+	if insecure {
+		exporterOptions = append(exporterOptions, otlptracegrpc.WithInsecure())
+	}
+
+	exporter, err := otlptracegrpc.New(ctx, exporterOptions...)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to create OTLP trace exporter: %w", err)

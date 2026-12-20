@@ -4,7 +4,9 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/ardhisparahita/cinema-booking-api/internal/handler"
@@ -94,6 +96,20 @@ func main() {
 		os.Exit(1)
 	}
 
+	defer func() {
+		sqlDB, err := db.DB()
+		if err != nil {
+			return
+		}
+
+		if err := sqlDB.Close(); err != nil {
+			appLogger.Error(
+				"failed to close database",
+				"error", err,
+			)
+		}
+	}()
+
 	if err := db.Use(otelgorm.NewPlugin()); err != nil {
 		appLogger.Error(
 			"failed to initialize GORM OpenTelemetry plugin",
@@ -132,6 +148,14 @@ func main() {
 	if err != nil {
 		appLogger.Error(
 			"invalid SEAT_LOCK_MINUTES",
+			"error", err,
+		)
+		os.Exit(1)
+	}
+
+	if err := config.ValidateJWT(os.Getenv("JWT_SECRET"), os.Getenv("JWT_ISSUER")); err != nil {
+		appLogger.Error(
+			"invalid JWT configuration",
 			"error", err,
 		)
 		os.Exit(1)
@@ -291,18 +315,66 @@ func main() {
 		showtimeSeatHandler,
 	)
 
-	go bookingExpiryWorker.Start(context.Background())
+	port, err := config.ParsePort(os.Getenv("PORT"))
+	if err != nil {
+		appLogger.Error(
+			"invalid PORT",
+			"error", err,
+		)
+		os.Exit(1)
+	}
+
+	// ctx dibatalkan saat menerima Ctrl+C atau SIGTERM, lalu server dan worker berhenti rapi.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	workerDone := make(chan struct{})
+
+	go func() {
+		defer close(workerDone)
+		bookingExpiryWorker.Start(ctx)
+	}()
+
+	app.Hooks().OnPostShutdown(func(err error) error {
+		if err != nil {
+			appLogger.Error(
+				"http server did not shut down cleanly",
+				"error", err,
+			)
+
+			return nil
+		}
+
+		appLogger.Info("http server stopped, no longer accepting requests")
+
+		return nil
+	})
 
 	appLogger.Info(
 		"server starting",
-		"address", "3000",
+		"address", port,
 	)
 
-	if err := app.Listen(":3000"); err != nil {
+	if err := app.Listen(":"+port, fiber.ListenConfig{
+		GracefulContext: ctx,
+		ShutdownTimeout: 10 * time.Second,
+	}); err != nil && ctx.Err() == nil {
 		appLogger.Error(
 			"server stopped",
 			"error", err,
 		)
 		os.Exit(1)
 	}
+
+	stop()
+
+	appLogger.Info("shutting down: waiting for the booking expiry worker")
+
+	select {
+	case <-workerDone:
+	case <-time.After(10 * time.Second):
+		appLogger.Warn("booking expiry worker did not stop in time")
+	}
+
+	appLogger.Info("shutdown complete")
 }
