@@ -1,0 +1,2350 @@
+# OpenAPI description of the Cinema Booking API. Validate with any OpenAPI 3.0 tool.
+openapi: 3.0.3
+info:
+  title: Cinema Booking API
+  version: 0.1.0
+  description: |
+    REST API for a cinema ticket booking system.
+
+    ## Conventions
+
+    Every JSON response, success or error, uses the same envelope: `code`, `status` (`Success` or `Error`), `message` and `data`.
+    List endpoints with pagination put the items and the paging info inside `data`: `{"data": [...], "pagination": {...}}`.
+
+    ## Authentication
+
+    Log in with `POST /auth/login` and send the access token as `Authorization: Bearer <token>`. Admin-only operations answer `403` for other roles.
+    Refresh tokens rotate on every use.
+
+    ## Rate limiting and limits
+
+    `POST /auth/login` and `POST /auth/register` are limited per IP (10 requests per minute by default) and answer `429` with a `Retry-After` header.
+    Request bodies are limited to 1 MiB. Browsers may only call the API from the origins listed in `CORS_ALLOWED_ORIGINS`.
+
+    ## Booking rules
+
+    Booking closes 15 minutes before the showtime starts, a booking holds at most 10 seats, and an unpaid booking expires after `SEAT_LOCK_MINUTES`.
+servers:
+- url: http://localhost:3000/api/v1
+  description: Local development
+tags:
+- name: Auth
+- name: Users
+- name: Genres
+- name: Movies
+- name: Theaters
+- name: Studios
+- name: Seats
+- name: Showtimes
+- name: Bookings
+- name: Payments
+- name: Health
+security:
+- bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      operationId: register
+      summary: Register a new user
+      description: Creates a user with the `user` role and returns an access token and a refresh token. Limited
+        per IP (see *Rate limiting*).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User created, tokens issued.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: login
+      summary: Log in
+      description: Wrong email or wrong password both answer `401` so that registered emails cannot be probed. Limited
+        per IP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Tokens issued.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AuthResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      operationId: refreshToken
+      summary: Exchange a refresh token for new tokens
+      description: 'Refresh tokens rotate: the token that was sent is revoked and cannot be used again. A missing,
+        revoked or expired token answers `401`.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: New token pair.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Tokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      operationId: logout
+      summary: Revoke a refresh token
+      description: Revokes the refresh token. Access tokens stay valid until they expire (`expires_in`).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Refresh token revoked.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /users/me:
+    get:
+      tags:
+      - Users
+      operationId: getProfile
+      summary: Get my profile
+      responses:
+        '200':
+          description: The authenticated user.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - Users
+      operationId: updateProfile
+      summary: Update my profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - Users
+      operationId: deleteProfile
+      summary: Delete my account
+      responses:
+        '200':
+          description: Account deleted (soft delete).
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /genres:
+    get:
+      tags:
+      - Genres
+      operationId: listGenres
+      summary: List genres
+      responses:
+        '200':
+          description: All genres (not paginated).
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Genre'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - Genres
+      operationId: createGenre
+      summary: Create a genre
+      description: Answers `200`, unlike the other create endpoints which answer `201`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenreRequest'
+      responses:
+        '200':
+          description: Genre created.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Genre'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /genres/{id}:
+    get:
+      tags:
+      - Genres
+      operationId: getGenre
+      summary: Get a genre
+      parameters:
+      - &id001
+        $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The genre.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Genre'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - Genres
+      operationId: updateGenre
+      summary: Update a genre
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenreRequest'
+      responses:
+        '200':
+          description: Updated genre.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Genre'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - Genres
+      operationId: deleteGenre
+      summary: Delete a genre
+      description: The genre is also removed from every movie that uses it.
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Genre deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /movies:
+    get:
+      tags:
+      - Movies
+      operationId: listMovies
+      summary: List movies
+      parameters:
+      - &id002
+        $ref: '#/components/parameters/Page'
+      - &id003
+        $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of movies.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - data
+                      - pagination
+                      properties:
+                        data:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/Movie'
+                        pagination:
+                          $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - Movies
+      operationId: createMovie
+      summary: Create a movie
+      description: '`404` when one of `genre_ids` does not exist. `release_date` is `YYYY-MM-DD`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovieCreateRequest'
+      responses:
+        '201':
+          description: Movie created.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Movie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /movies/{id}:
+    get:
+      tags:
+      - Movies
+      operationId: getMovie
+      summary: Get a movie
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: The movie.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Movie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - Movies
+      operationId: updateMovie
+      summary: Update a movie
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovieUpdateRequest'
+      responses:
+        '200':
+          description: Updated movie.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Movie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - Movies
+      operationId: deleteMovie
+      summary: Delete a movie
+      description: '`409` while the movie still has showtimes.'
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Movie deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /theaters:
+    get:
+      tags:
+      - Theaters
+      operationId: listTheaters
+      summary: List theaters
+      parameters:
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: A page of theaters.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - data
+                      - pagination
+                      properties:
+                        data:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/Theater'
+                        pagination:
+                          $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - Theaters
+      operationId: createTheater
+      summary: Create a theater
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TheaterRequest'
+      responses:
+        '201':
+          description: Theater created.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Theater'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /theaters/{id}:
+    get:
+      tags:
+      - Theaters
+      operationId: getTheater
+      summary: Get a theater
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: The theater.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Theater'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - Theaters
+      operationId: updateTheater
+      summary: Update a theater
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TheaterRequest'
+      responses:
+        '200':
+          description: Updated theater.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Theater'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - Theaters
+      operationId: deleteTheater
+      summary: Delete a theater
+      description: Deleting a theater also deletes its studios and their seats. `409` when one of its studios still
+        has showtimes.
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Theater deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /theaters/{theaterId}/studios:
+    get:
+      tags:
+      - Studios
+      operationId: listStudios
+      summary: List the studios of a theater
+      parameters:
+      - &id004
+        $ref: '#/components/parameters/TheaterId'
+      responses:
+        '200':
+          description: Studios of the theater (not paginated).
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Studio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - Studios
+      operationId: createStudio
+      summary: Create a studio
+      description: '`409` when the theater already has a studio with that name.'
+      parameters:
+      - *id004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudioRequest'
+      responses:
+        '201':
+          description: Studio created.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Studio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /studios/{id}:
+    get:
+      tags:
+      - Studios
+      operationId: getStudio
+      summary: Get a studio
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: The studio.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Studio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - Studios
+      operationId: updateStudio
+      summary: Update a studio
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudioRequest'
+      responses:
+        '200':
+          description: Updated studio.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Studio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - Studios
+      operationId: deleteStudio
+      summary: Delete a studio
+      description: Also deletes the studio's seats. `409` while the studio still has showtimes.
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Studio deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /studios/{studioId}/seats:
+    get:
+      tags:
+      - Seats
+      operationId: listSeats
+      summary: List the seats of a studio
+      parameters:
+      - &id005
+        $ref: '#/components/parameters/StudioId'
+      responses:
+        '200':
+          description: Seats ordered by row and column (not paginated).
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Seat'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - Seats
+      operationId: createSeat
+      summary: Create a seat
+      description: '`400` when the row label is invalid or the seat lies outside the studio layout (a row or column
+        beyond `total_rows` or `total_cols`). `409` when the studio already has a seat at that row and column.'
+      parameters:
+      - *id005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeatRequest'
+      responses:
+        '201':
+          description: Seat created.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Seat'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /seats/{id}:
+    get:
+      tags:
+      - Seats
+      operationId: getSeat
+      summary: Get a seat
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: The seat.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Seat'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - Seats
+      operationId: updateSeat
+      summary: Update a seat
+      description: 'Same rules as creating a seat: `400` for an invalid row label or a position outside the studio
+        layout, `409` for a duplicate position.'
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeatRequest'
+      responses:
+        '200':
+          description: Updated seat.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Seat'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - Seats
+      operationId: deleteSeat
+      summary: Delete a seat
+      description: '`409` when the seat is part of any booking, including cancelled ones.'
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Seat deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /showtimes:
+    get:
+      tags:
+      - Showtimes
+      operationId: listShowtimes
+      summary: List and search showtimes
+      description: All filters are optional and can be combined. A `date` that is not a valid `YYYY-MM-DD` answers
+        `400`.
+      parameters:
+      - *id002
+      - *id003
+      - name: movie_id
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: Only showtimes of this movie.
+      - name: theater_id
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: Only showtimes in studios of this theater.
+      - name: date
+        in: query
+        schema:
+          type: string
+          format: date
+        example: '2026-12-20'
+        description: Only showtimes that start on this day (`YYYY-MM-DD`, interpreted in the server time zone).
+      responses:
+        '200':
+          description: A page of showtimes, earliest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - data
+                      - pagination
+                      properties:
+                        data:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/Showtime'
+                        pagination:
+                          $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+      - Showtimes
+      operationId: createShowtime
+      summary: Create a showtime
+      description: '`400` when `end_time` is not after `start_time`, the price is not positive, or the showtime
+        starts in the past. `404` when the movie or studio does not exist. `409` when the studio already has an
+        overlapping showtime.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShowtimeRequest'
+      responses:
+        '201':
+          description: Showtime created.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Showtime'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /showtimes/{id}:
+    get:
+      tags:
+      - Showtimes
+      operationId: getShowtime
+      summary: Get a showtime
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: The showtime.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Showtime'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - Showtimes
+      operationId: updateShowtime
+      summary: Update a showtime
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShowtimeRequest'
+      responses:
+        '200':
+          description: Updated showtime.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Showtime'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - Showtimes
+      operationId: deleteShowtime
+      summary: Delete a showtime
+      description: '`409` when the showtime has bookings in any status.'
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Showtime deleted.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /showtimes/{id}/seats:
+    get:
+      tags:
+      - Showtimes
+      operationId: getShowtimeSeats
+      summary: Seat map of a showtime
+      description: 'Statuses: `booked` (a confirmed booking exists), `locked` (a pending booking that has not expired,
+        or an active Redis lock) and `available`. `booked` wins over `locked`.'
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Every seat of the studio with its current status.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ShowtimeSeats'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /bookings:
+    post:
+      tags:
+      - Bookings
+      operationId: createBooking
+      summary: Create a booking
+      description: |-
+        Locks the seats for `SEAT_LOCK_MINUTES` and creates a `pending` booking that expires if it is not paid.
+
+        - `400`: no seats, more than 10 seats, a seat from another studio, or an invalid body.
+        - `404`: the showtime or a seat does not exist.
+        - `409`: a seat is already booked or locked, the showtime is finished, or booking is closed (it closes 15 minutes before the showtime starts).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Booking created with status `pending`.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /bookings/me:
+    get:
+      tags:
+      - Bookings
+      operationId: listMyBookings
+      summary: List my bookings
+      parameters:
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: A page of the caller's bookings, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - data
+                      - pagination
+                      properties:
+                        data:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/Booking'
+                        pagination:
+                          $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /bookings/{id}:
+    get:
+      tags:
+      - Bookings
+      operationId: getBooking
+      summary: Get one of my bookings
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /bookings/{id}/cancel:
+    post:
+      tags:
+      - Bookings
+      operationId: cancelBooking
+      summary: Cancel a pending booking
+      description: Only a `pending` booking can be cancelled (`409` otherwise).
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Booking cancelled and seats released.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      nullable: true
+                      type: object
+                      description: Always null.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /payments:
+    post:
+      tags:
+      - Payments
+      operationId: createPayment
+      summary: Create a payment for a booking
+      description: '`400` for an unsupported `method`. `409` when the booking is not pending, has expired, or already
+        has a payment. The body field is spelled `booking_Id`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentRequest'
+      responses:
+        '201':
+          description: Payment created with status `pending`.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /payments/{id}:
+    get:
+      tags:
+      - Payments
+      operationId: getPayment
+      summary: Get one of my payments
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /payments/{id}/confirm:
+    post:
+      tags:
+      - Payments
+      operationId: confirmPayment
+      summary: Confirm a payment
+      description: 'Simulates the payment provider callback: the owner of the booking confirms it directly. `409`
+        when the payment is already paid or cannot be confirmed any more (for example the booking is no longer pending
+        or has expired).'
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: Payment is `paid` and the booking is `confirmed`.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /livez:
+    get:
+      tags:
+      - Health
+      operationId: liveness
+      summary: Liveness
+      description: Always `200` while the process runs. Not wrapped in the standard envelope.
+      security: []
+      servers: &id006
+      - url: http://localhost:3000
+        description: Server root (these endpoints are not under /api/v1)
+      responses:
+        '200':
+          description: The process is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: cinema-booking-api
+  /readyz:
+    get:
+      tags:
+      - Health
+      operationId: readiness
+      summary: Readiness
+      description: Checks MySQL and Redis. Not wrapped in the standard envelope.
+      security: []
+      servers: *id006
+      responses:
+        '200':
+          description: MySQL and Redis are reachable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+        '503':
+          description: MySQL or Redis is not reachable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+  /metrics:
+    get:
+      tags:
+      - Health
+      operationId: metrics
+      summary: Prometheus metrics
+      description: Scraped by Prometheus.
+      security: []
+      servers: *id006
+      responses:
+        '200':
+          description: Metrics in the Prometheus text format.
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Envelope:
+      type: object
+      required:
+      - code
+      - status
+      - message
+      - data
+      properties:
+        code:
+          type: integer
+          example: 200
+        status:
+          type: string
+          enum:
+          - Success
+          - Error
+        message: &id007
+          type: string
+        data:
+          nullable: true
+          description: Payload; `null` for errors and for operations that return nothing.
+    ErrorResponse:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          code:
+            type: integer
+            example: 409
+          status:
+            type: string
+            enum:
+            - Error
+          message:
+            type: string
+            example: one or more seats already booked
+          data:
+            nullable: true
+            description: '`null`, except for validation errors where it maps each invalid field to a message.'
+            example: null
+    Pagination:
+      type: object
+      required:
+      - page
+      - limit
+      - total
+      - total_pages
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          format: int64
+          example: 25
+        total_pages:
+          type: integer
+          example: 3
+    Readiness:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ready
+          - not_ready
+        database:
+          type: string
+          enum:
+          - ok
+          - error
+        redis:
+          type: string
+          enum:
+          - ok
+          - error
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name: *id007
+        email:
+          type: string
+          format: email
+        phone_number: *id007
+        role:
+          type: string
+          enum:
+          - admin
+          - user
+    Tokens:
+      type: object
+      properties:
+        access_token: *id007
+        refresh_token: *id007
+        expires_in:
+          type: integer
+          format: int64
+          description: Access token lifetime in seconds.
+          example: 900
+    AuthResult:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        tokens:
+          $ref: '#/components/schemas/Tokens'
+    Genre:
+      type: object
+      properties:
+        id:
+          type: integer
+        name: *id007
+    Movie:
+      type: object
+      properties:
+        id:
+          type: integer
+        title: *id007
+        synopsis: *id007
+        duration_min:
+          type: integer
+        rating:
+          type: string
+          enum:
+          - SU
+          - 13+
+          - 17+
+          - 21+
+        poster_url: *id007
+        release_date:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Theater:
+      type: object
+      properties:
+        id:
+          type: integer
+        name: *id007
+        city: *id007
+        address: *id007
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Studio:
+      type: object
+      properties:
+        id:
+          type: integer
+        theater_id:
+          type: integer
+        name: *id007
+        total_rows:
+          type: integer
+        total_cols:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Seat:
+      type: object
+      properties:
+        id:
+          type: integer
+        studio_id:
+          type: integer
+        row_label:
+          type: string
+          example: A
+        col_number:
+          type: integer
+        seat_type:
+          type: string
+          enum:
+          - regular
+          - vip
+        created_at:
+          type: string
+          format: date-time
+    Showtime:
+      type: object
+      properties:
+        id:
+          type: integer
+        movie_id:
+          type: integer
+        studio_id:
+          type: integer
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        price:
+          type: number
+          example: 35000
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    SeatAvailability:
+      type: object
+      properties:
+        seat_id:
+          type: integer
+        row_label: *id007
+        col_number:
+          type: integer
+        seat_type:
+          type: string
+          enum:
+          - regular
+          - vip
+        status:
+          type: string
+          enum:
+          - available
+          - locked
+          - booked
+    ShowtimeSeats:
+      type: object
+      properties:
+        showtime_id:
+          type: integer
+        studio_id:
+          type: integer
+        price:
+          type: number
+        summary:
+          type: object
+          properties:
+            total:
+              type: integer
+            available:
+              type: integer
+            locked:
+              type: integer
+            booked:
+              type: integer
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeatAvailability'
+    BookingSeat:
+      type: object
+      properties:
+        id:
+          type: integer
+        seat_id:
+          type: integer
+        row_label: *id007
+        col_number:
+          type: integer
+        seat_type:
+          type: string
+          enum:
+          - regular
+          - vip
+        showtime_id:
+          type: integer
+        price:
+          type: number
+    Booking:
+      type: object
+      properties:
+        id:
+          type: integer
+        booking_code:
+          type: string
+          example: BK-5F922C3C5EAD45F1
+        user_id:
+          type: integer
+        showtime_id:
+          type: integer
+        total_price:
+          type: number
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - cancelled
+          - expired
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        booking_seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingSeat'
+    Payment:
+      type: object
+      properties:
+        id:
+          type: integer
+        booking_id:
+          type: integer
+        method:
+          type: string
+          enum:
+          - qris
+          - e_wallet
+        amount:
+          type: number
+        status:
+          type: string
+          enum:
+          - pending
+          - paid
+          - failed
+          - refunded
+        provider_ref: *id007
+        paid_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RegisterRequest:
+      type: object
+      required:
+      - name
+      - email
+      - password
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          description: At most 72 characters because of bcrypt.
+        phone_number: *id007
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password: *id007
+    RefreshRequest:
+      type: object
+      required:
+      - refresh_token
+      properties:
+        refresh_token: *id007
+    UpdateUserRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 150
+        phone_number: *id007
+    GenreRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 50
+    MovieCreateRequest:
+      type: object
+      required:
+      - title
+      - duration_min
+      - rating
+      - genre_ids
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        synopsis: *id007
+        duration_min:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        rating:
+          type: string
+          enum:
+          - SU
+          - 13+
+          - 17+
+          - 21+
+        poster_url: *id007
+        release_date:
+          type: string
+          format: date
+          example: '2026-12-01'
+        genre_ids:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            minimum: 1
+    MovieUpdateRequest:
+      type: object
+      required:
+      - title
+      - duration_min
+      - rating
+      - genre_ids
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        synopsis: *id007
+        duration_min:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        rating:
+          type: string
+          enum:
+          - SU
+          - 13+
+          - 17+
+          - 21+
+        poster_url: *id007
+        release_date:
+          type: string
+          format: date
+        is_active:
+          type: boolean
+        genre_ids:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            minimum: 1
+    TheaterRequest:
+      type: object
+      required:
+      - name
+      - city
+      - address
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 150
+        city:
+          type: string
+          minLength: 2
+          maxLength: 100
+        address:
+          type: string
+          minLength: 5
+          maxLength: 255
+    StudioRequest:
+      type: object
+      required:
+      - name
+      - total_rows
+      - total_cols
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        total_rows:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        total_cols:
+          type: integer
+          minimum: 1
+          maximum: 65535
+    SeatRequest:
+      type: object
+      required:
+      - row_label
+      - col_number
+      - seat_type
+      properties:
+        row_label:
+          type: string
+          minLength: 1
+          maxLength: 2
+          example: A
+        col_number:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        seat_type:
+          type: string
+          enum:
+          - regular
+          - vip
+    ShowtimeRequest:
+      type: object
+      required:
+      - movie_id
+      - studio_id
+      - start_time
+      - end_time
+      - price
+      properties:
+        movie_id:
+          type: integer
+          minimum: 1
+        studio_id:
+          type: integer
+          minimum: 1
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        price:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+    CreateBookingRequest:
+      type: object
+      required:
+      - showtime_id
+      - seat_ids
+      properties:
+        showtime_id:
+          type: integer
+          minimum: 1
+        seat_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+          description: At most 10 seats per booking.
+    CreatePaymentRequest:
+      type: object
+      required:
+      - booking_Id
+      - method
+      properties:
+        booking_Id:
+          type: integer
+          minimum: 1
+          description: Spelled with a capital I.
+        method:
+          type: string
+          enum:
+          - qris
+          - e_wallet
+  responses:
+    BadRequest:
+      description: Invalid body, query parameter or id, or a validation error. For validation errors `data` maps
+        each field to a message.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 400
+            status: Error
+            message: validation failed
+            data:
+              email: invalid email format
+    Unauthorized:
+      description: Missing, invalid or expired access token, or wrong credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 401
+            status: Error
+            message: token required
+            data: null
+    Forbidden:
+      description: The caller's role is not allowed (admin only).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 403
+            status: Error
+            message: forbidden
+            data: null
+    NotFound:
+      description: The resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 404
+            status: Error
+            message: showtime not found
+            data: null
+    Conflict:
+      description: The request conflicts with the current state, for example a seat that is already booked, a duplicate,
+        or data that is still referenced.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 409
+            status: Error
+            message: one or more seats already booked
+            data: null
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          description: Seconds until the caller may try again.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 429
+            status: Error
+            message: too many requests, please try again later
+            data: null
+    InternalServerError:
+      description: Unexpected error. Details are only written to the server logs.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 500
+            status: Error
+            message: internal server error
+            data: null
+    ServiceUnavailable:
+      description: A dependency is not available.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: 503
+            status: Error
+            message: not ready
+            data: null
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    TheaterId:
+      name: theaterId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    StudioId:
+      name: studioId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+      description: Page size. Values above 100 are capped at 100.

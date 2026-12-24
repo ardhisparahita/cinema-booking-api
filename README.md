@@ -124,6 +124,14 @@ All endpoints live under `/api/v1`. Except for `/auth/*`, send `Authorization: B
 
 Outside `/api/v1`: `GET /livez`, `GET /readyz` (checks MySQL and Redis, 503 when not ready) and `GET /metrics`.
 
+The full contract (request bodies, responses and the error codes of every endpoint) is in [`docs/openapi.yaml`](docs/openapi.yaml), an OpenAPI 3.0 file. To browse it, import it into [Swagger Editor](https://editor.swagger.io) (File, Import file), Postman or Insomnia, or serve it locally:
+
+```bash
+docker run --rm -p 8081:8080 -e SWAGGER_JSON=/spec/openapi.yaml -v "$(pwd)/docs:/spec" swaggerapi/swagger-ui
+```
+
+Then open http://localhost:8081. In Git Bash on Windows prefix the command with `MSYS_NO_PATHCONV=1`.
+
 **Showtime filters.** `GET /showtimes?movie_id=3&theater_id=2&date=2026-12-20&page=1&limit=10`. All filters are optional and can be combined. `date` is `YYYY-MM-DD` in the server's time zone and matches showtimes that start that day.
 
 **Seat map.** `GET /showtimes/:id/seats` returns every seat of the studio with a status:
