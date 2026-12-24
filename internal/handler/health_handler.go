@@ -26,43 +26,18 @@ func (h *HealthHandler) Liveness(c fiber.Ctx) error {
 }
 
 func (h *HealthHandler) Readiness(c fiber.Ctx) error {
-	databaseStatus := "ok"
-	redisStatus := "ok"
-	status := "ready"
+	var dbErr error
 
 	sqlDB, err := h.DB.DB()
 	if err != nil {
-		databaseStatus = "error"
-		status = "not ready"
-
-		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
-			"status":   status,
-			"database": databaseStatus,
-			"redis":    redisStatus,
-		})
+		dbErr = err
+	} else {
+		dbErr = sqlDB.PingContext(c.Context())
 	}
 
-	if err := sqlDB.PingContext(c.Context()); err != nil {
-		databaseStatus = "error"
-		status = "not_ready"
-	}
+	redisErr := h.Redis.Ping(c.Context()).Err()
 
-	if err := h.Redis.Ping(c.Context()).Err(); err != nil {
-		redisStatus = "error"
-		status = "not_ready"
-	}
+	code, report := buildReadiness(dbErr, redisErr)
 
-	if status == "not_ready" {
-		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
-			"status":   status,
-			"database": databaseStatus,
-			"redis":    redisStatus,
-		})
-	}
-
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"status":   status,
-		"database": databaseStatus,
-		"redis":    redisStatus,
-	})
+	return c.Status(code).JSON(report)
 }
