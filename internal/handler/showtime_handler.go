@@ -159,7 +159,7 @@ func (h *ShowtimeHandler) Create(c fiber.Ctx) error {
 		case errors.Is(err, appErrors.ErrInvalidShowtimeTime), errors.Is(err, appErrors.ErrInvalidShowtimePrice):
 			return utils.ResponseError(
 				c,
-				fiber.StatusNotFound,
+				fiber.StatusBadRequest,
 				"invalid showtime data",
 				err,
 			)
