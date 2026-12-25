@@ -178,7 +178,7 @@ go test ./... -count=1
 
 - **Unit tests** (services, handlers, middleware, config, worker) need no external services.
 - **Integration tests** in `internal/test` use a real MySQL and Redis: seat availability, booking and payment flow, concurrent booking, cancel versus confirm races, pagination, filters and delete conflicts. They read `DB_DSN_TEST` from the environment or from a `.env.test` file (copy `.env.test.example`), and are skipped when it is not set. The test database must already be migrated. They call `FlushDB` on Redis database `REDIS_DB_TEST` (default 15), so never point it at the Redis database the app uses.
-- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: formatting, `go vet`, build, migrations on a clean MySQL, and all tests with MySQL and Redis service containers.
+- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: formatting, `go vet`, build, migrations on a clean MySQL, and all tests with MySQL and Redis service containers. A second job runs `python scripts/check_openapi.py`, which validates `docs/openapi.yaml` and fails when a route or a status code in it no longer matches the handlers.
 
 ## Project structure
 

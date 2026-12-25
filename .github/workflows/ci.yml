@@ -50,3 +50,14 @@ jobs:
         run: migrate -path migrations -database "mysql://root:root@tcp(127.0.0.1:3306)/cinema_test" up
       - name: Test
         run: go test ./... -race -count=1
+
+  openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml openapi-spec-validator==0.9.0
+      - name: Check docs/openapi.yaml against the code
+        run: python scripts/check_openapi.py

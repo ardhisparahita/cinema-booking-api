@@ -3,7 +3,7 @@ export
 
 DB_URL = mysql://$(DB_USER):$(DB_PASSWORD)@tcp($(DB_HOST):$(DB_PORT))/$(DB_NAME)
 
-.PHONY: up down run build test vet fmt tidy migrate-up migrate-down migrate-new
+.PHONY: up down run build test vet fmt tidy openapi-check migrate-up migrate-down migrate-new
 
 up:
 	docker compose up -d
@@ -28,6 +28,10 @@ fmt:
 
 tidy:
 	go mod tidy
+
+# Requires: pip install pyyaml openapi-spec-validator
+openapi-check:
+	python scripts/check_openapi.py
 
 # Requires: go install -tags 'mysql' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
 migrate-up:
